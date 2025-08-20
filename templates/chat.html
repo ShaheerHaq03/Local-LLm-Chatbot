@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Local LLM Chat</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="app-layout">
+        <!-- Icon Sidebar -->
+        <div class="icon-sidebar">
+            <div class="sidebar-logo">
+                <img src="{{ url_for('static', filename='llm.avif') }}" alt="LLM Logo">
+            </div>
+            
+            <ul class="icon-list">
+                <li class="icon-item active">
+                    <a href="#" title="Chat">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                        </svg>
+                    </a>
+                </li>
+                <li class="icon-item">
+                    <a href="#" title="Upload File" id="uploadBtn">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17,8 12,3 7,8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                    </a>
+                </li>
+            </ul>
+            
+            <div class="logout-btn">
+                <a href="/logout" title="Logout">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                        <polyline points="16,17 21,12 16,7"></polyline>
+                        <line x1="21" y1="12" x2="9" y2="12"></line>
+                    </svg>
+                </a>
+            </div>
+        </div>
+
+        <!-- Chat List Sidebar -->
+        <div class="chat-list-sidebar">
+            <div class="search-box">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <path d="m21 21-4.35-4.35"></path>
+                </svg>
+                <input type="text" placeholder="Search chats..." id="searchInput">
+            </div>
+            
+            <button class="new-chat-btn" id="newChatBtn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                New Chat
+            </button>
+            
+            <div class="chat-list" id="chatList">
+                <!-- Chat items will be populated here -->
+            </div>
+            
+            <div class="user-profile-box">
+                <div class="user-avatar">
+                    <span id="userInitial">{{ current_user.username[0].upper() if current_user.username else 'U' }}</span>
+                </div>
+                <div>
+                    <div style="font-weight: 500;">{{ current_user.username }}</div>
+                    <div style="font-size: 12px; color: var(--text-secondary);">{{ current_user.email }}</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <div class="chat-header">
+                <div class="model-info">
+                    <div class="model-status" id="modelStatus"></div>
+                    <span id="modelName">gemma3:12b</span>
+                </div>
+            </div>
+            
+            <div class="chat-container" id="chatContainer">
+                <!-- Messages will be populated here -->
+            </div>
+            
+            <div class="input-container">
+                <div class="input-wrapper">
+                    <textarea 
+                        class="message-input" 
+                        id="messageInput" 
+                        placeholder="Type your message here..."
+                        rows="1"
+                    ></textarea>
+                    
+                    <button class="icon-btn" id="fileBtn" title="Upload file">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17,8 12,3 7,8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                    </button>
+                    
+                    <button class="send-btn" id="sendBtn" title="Send message">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="22" y1="2" x2="11" y2="13"></line>
+                            <polygon points="22,2 15,22 11,13 2,9"></polygon>
+                        </svg>
+                    </button>
+
+                    <button class="stop-btn" title="Stop reply" style="display: none;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="6" y="6" width="12" height="12" rx="2"/>
+                        </svg>
+                    </button>
+                </div>
+                
+                <div class="typing-indicator" id="typingIndicator">
+                    <div class="typing-dots">
+                        <div class="typing-dot"></div>
+                        <div class="typing-dot"></div>
+                        <div class="typing-dot"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- File Upload Modal -->
+    <div class="modal-overlay" id="fileModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">Upload File</h3>
+                <button class="modal-close" id="closeModal">&times;</button>
+            </div>
+            
+            <div class="file-type-options">
+                <div class="file-type-option" data-type="text">
+                    <div class="file-type-icon">📄</div>
+                    <div class="file-type-info">
+                        <div class="file-type-name">Text Files</div>
+                        <div class="file-type-description">Upload .txt, .md, .py, .js, .html, .css, .json, .csv files</div>
+                    </div>
+                </div>
+                <div class="file-type-option" data-type="image">
+                    <div class="file-type-icon">🖼️</div>
+                    <div class="file-type-info">
+                        <div class="file-type-name">Images</div>
+                        <div class="file-type-description">Upload .jpg, .jpeg, .png, .gif, .bmp, .webp files</div>
+                    </div>
+                </div>
+                <div class="file-type-option" data-type="document">
+                    <div class="file-type-icon">📋</div>
+                    <div class="file-type-info">
+                        <div class="file-type-name">Documents</div>
+                        <div class="file-type-description">Upload .pdf, .doc, .docx, .xls, .xlsx, .ppt, .pptx files</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="modal-actions">
+                <button class="modal-btn secondary" id="cancelUpload">Cancel</button>
+                <button class="modal-btn primary" id="uploadFile">Upload</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden file input -->
+    <input type="file" id="fileInput" class="file-input" accept=".txt,.md,.py,.js,.html,.css,.json,.csv,.xml,.yaml,.yml,.toml,.ini,.cfg,.conf,.jpg,.jpeg,.png,.gif,.bmp,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx">
+
+    <script>
+        // Global variables
+        let currentChatId = null;
+        let isTyping = false;
+        let currentAbortController = null;
+
+        // DOM elements
+        const messageInput = document.getElementById('messageInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const chatContainer = document.getElementById('chatContainer');
+        const chatList = document.getElementById('chatList');
+        const newChatBtn = document.getElementById('newChatBtn');
+        const searchInput = document.getElementById('searchInput');
+        const typingIndicator = document.getElementById('typingIndicator');
+        const modelStatus = document.getElementById('modelStatus');
+        const modelName = document.getElementById('modelName');
+        const fileBtn = document.getElementById('fileBtn');
+        const fileInput = document.getElementById('fileInput');
+        const fileModal = document.getElementById('fileModal');
+        const closeModal = document.getElementById('closeModal');
+        const cancelUpload = document.getElementById('cancelUpload');
+        const uploadFile = document.getElementById('uploadFile');
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            loadChats();
+            checkModelStatus();
+            setupEventListeners();
+            // Add Stop button
+            const stopBtn = document.createElement('button');
+            stopBtn.className = 'stop-btn';
+            stopBtn.title = 'Stop reply';
+            stopBtn.style.display = 'none';
+            stopBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>`;
+            sendBtn.parentNode.insertBefore(stopBtn, sendBtn.nextSibling);
+            stopBtn.addEventListener('click', function() {
+                if (currentAbortController) {
+                    currentAbortController.abort();
+                    currentAbortController = null;
+                    showTyping(false);
+                }
+            });
+        });
+
+        function setupEventListeners() {
+            // Send message
+            sendBtn.addEventListener('click', sendMessage);
+            messageInput.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendMessage();
+                }
+            });
+
+            // Auto-resize textarea
+            messageInput.addEventListener('input', function() {
+                this.style.height = 'auto';
+                this.style.height = Math.min(this.scrollHeight, 200) + 'px';
+            });
+
+            // New chat
+            newChatBtn.addEventListener('click', startNewChat);
+
+            // Search
+            searchInput.addEventListener('input', function() {
+                filterChats(this.value);
+            });
+
+            // File upload
+            fileBtn.addEventListener('click', () => fileModal.style.display = 'flex');
+            closeModal.addEventListener('click', () => fileModal.style.display = 'none');
+            cancelUpload.addEventListener('click', () => fileModal.style.display = 'none');
+            uploadFile.addEventListener('click', () => fileInput.click());
+            fileInput.addEventListener('change', handleFileUpload);
+
+            // Close modal on outside click
+            fileModal.addEventListener('click', function(e) {
+                if (e.target === fileModal) {
+                    fileModal.style.display = 'none';
+                }
+            });
+        }
+
+        async function sendMessage() {
+            const message = messageInput.value.trim();
+            if (!message || isTyping) return;
+
+            addMessageToUI('user', message);
+            messageInput.value = '';
+            messageInput.style.height = 'auto';
+            showTyping(true);
+
+            // Show Stop button
+            const stopBtn = document.querySelector('.stop-btn');
+            if (stopBtn) stopBtn.style.display = 'inline-block';
+
+            try {
+                currentAbortController = new AbortController();
+                const response = await fetch('/api/chat/stream', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        message: message,
+                        chat_id: currentChatId
+                    }),
+                    signal: currentAbortController.signal
+                });
+
+                if (!response.ok) {
+                    throw new Error('Network response was not ok');
+                }
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let assistantMessage = '';
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    const chunk = decoder.decode(value);
+                    const lines = chunk.split('\n');
+
+                    for (const line of lines) {
+                        if (line.startsWith('data: ')) {
+                            try {
+                                const data = JSON.parse(line.slice(6));
+                                if (data.error) {
+                                    throw new Error(data.error);
+                                }
+                                if (data.chunk !== undefined) {
+                                    assistantMessage += data.chunk;
+                                    updateAssistantMessage(assistantMessage);
+                                }
+                                if (data.done) {
+                                    currentChatId = data.chat_id;
+                                    loadChats();
+                                    break;
+                                }
+                            } catch (e) {
+                                console.error('Error parsing SSE data:', e);
+                            }
+                        }
+                    }
+                }
+            } catch (error) {
+                if (error.name === 'AbortError') {
+                    addMessageToUI('assistant', '<em>Reply stopped by user.</em>');
+                } else {
+                    console.error('Error:', error);
+                    addMessageToUI('assistant', 'Sorry, I encountered an error. Please try again.');
+                }
+            } finally {
+                showTyping(false);
+                currentAbortController = null;
+                // Hide Stop button
+                const stopBtn = document.querySelector('.stop-btn');
+                if (stopBtn) stopBtn.style.display = 'none';
+            }
+        }
+
+        function addMessageToUI(role, content) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${role}`;
+            
+            const avatar = document.createElement('div');
+            avatar.className = 'message-avatar';
+            avatar.innerHTML = role === 'assistant' ? '🤖' : '👤';
+
+            const contentWrapper = document.createElement('div');
+            contentWrapper.className = 'message-content-wrapper';
+
+            // Custom rendering for assistant code responses
+            if (role === 'assistant' && content.includes('```')) {
+                const parts = content.split(/```([a-zA-Z0-9]*)?/);
+                const explanation = parts[0].replace(/\n+$/, '');
+                if (explanation.trim()) {
+                    const explanationDiv = document.createElement('div');
+                    explanationDiv.className = 'explanation';
+                    explanationDiv.innerHTML = formatMessage(explanation);
+                    contentWrapper.appendChild(explanationDiv);
+                }
+                for (let i = 1; i < parts.length; i += 2) {
+                    const lang = parts[i] ? parts[i].trim() : '';
+                    const code = (parts[i+1] || '').replace(/```/, '').replace(/^\n+|\n+$/g, '');
+                    if (code) {
+                        const codeCanvas = document.createElement('div');
+                        codeCanvas.className = 'code-canvas';
+                        const copyBtn = document.createElement('button');
+                        copyBtn.className = 'copy-btn';
+                        copyBtn.textContent = 'Copy';
+                        copyBtn.onclick = function() {
+                            navigator.clipboard.writeText(code);
+                            copyBtn.textContent = 'Copied!';
+                            setTimeout(() => copyBtn.textContent = 'Copy', 1500);
+                        };
+                        codeCanvas.appendChild(copyBtn);
+                        const pre = document.createElement('pre');
+                        const codeElem = document.createElement('code');
+                        codeElem.className = lang ? `language-${lang}` : '';
+                        codeElem.textContent = code;
+                        pre.appendChild(codeElem);
+                        codeCanvas.appendChild(pre);
+                        contentWrapper.appendChild(codeCanvas);
+                    }
+                }
+            } else {
+                const contentDiv = document.createElement('div');
+                contentDiv.className = 'message-content';
+                contentDiv.innerHTML = formatMessage(content);
+                if (role === 'user') {
+                    const imgMatch = content.match(/!\[(.*?)\]\((.*?)\)/);
+                    if (imgMatch) {
+                        const extractBtn = document.createElement('button');
+                        extractBtn.textContent = 'Extract Text';
+                        extractBtn.className = 'extract-text-btn';
+                        extractBtn.style.marginTop = '8px';
+                        extractBtn.onclick = async function() {
+                            extractBtn.disabled = true;
+                            extractBtn.textContent = 'Extracting...';
+                            try {
+                                const imgUrl = imgMatch[2];
+                                const imgResp = await fetch(imgUrl);
+                                const imgBlob = await imgResp.blob();
+                                const formData = new FormData();
+                                formData.append('file', imgBlob, imgMatch[1] || 'image.png');
+                                const ocrResp = await fetch('/api/ocr', {
+                                    method: 'POST',
+                                    body: formData
+                                });
+                                const ocrData = await ocrResp.json();
+                                if (ocrData.success) {
+                                    addMessageToUI('assistant', `Here's the text I could extract from the image:<br><br>${ocrData.text ? ocrData.text : '<em>(No text found)</em>'}`);
+                                } else {
+                                    addMessageToUI('assistant', `OCR failed: ${ocrData.error}`);
+                                }
+                            } catch (err) {
+                                addMessageToUI('assistant', 'OCR failed: Could not fetch or process the image.');
+                            } finally {
+                                extractBtn.disabled = false;
+                                extractBtn.textContent = 'Extract Text';
+                            }
+                        };
+                        contentDiv.appendChild(document.createElement('br'));
+                        contentDiv.appendChild(extractBtn);
+                    }
+                }
+                contentWrapper.appendChild(contentDiv);
+            }
+            messageDiv.appendChild(avatar);
+            messageDiv.appendChild(contentWrapper);
+            chatContainer.appendChild(messageDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        function updateAssistantMessage(content) {
+            let assistantMessageDiv = chatContainer.querySelector('.message.assistant:last-child');
+            if (!assistantMessageDiv) {
+                addMessageToUI('assistant', content);
+            } else {
+                // Remove old content
+                const oldWrapper = assistantMessageDiv.querySelector('.message-content-wrapper');
+                if (oldWrapper) assistantMessageDiv.removeChild(oldWrapper);
+                // Create new content wrapper
+                const contentWrapper = document.createElement('div');
+                contentWrapper.className = 'message-content-wrapper';
+                // Reuse the same rendering logic as addMessageToUI
+                if (content.includes('```')) {
+                    const parts = content.split(/```([a-zA-Z0-9]*)?/);
+                    const explanation = parts[0].replace(/\n+$/, '');
+                    if (explanation.trim()) {
+                        const explanationDiv = document.createElement('div');
+                        explanationDiv.className = 'explanation';
+                        explanationDiv.innerHTML = formatMessage(explanation);
+                        contentWrapper.appendChild(explanationDiv);
+                    }
+                    for (let i = 1; i < parts.length; i += 2) {
+                        const lang = parts[i] ? parts[i].trim() : '';
+                        const code = (parts[i+1] || '').replace(/```/, '').replace(/^\n+|\n+$/g, '');
+                        if (code) {
+                            const codeCanvas = document.createElement('div');
+                            codeCanvas.className = 'code-canvas';
+                            const copyBtn = document.createElement('button');
+                            copyBtn.className = 'copy-btn';
+                            copyBtn.textContent = 'Copy';
+                            copyBtn.onclick = function() {
+                                navigator.clipboard.writeText(code);
+                                copyBtn.textContent = 'Copied!';
+                                setTimeout(() => copyBtn.textContent = 'Copy', 1500);
+                            };
+                            codeCanvas.appendChild(copyBtn);
+                            const pre = document.createElement('pre');
+                            const codeElem = document.createElement('code');
+                            codeElem.className = lang ? `language-${lang}` : '';
+                            codeElem.textContent = code;
+                            pre.appendChild(codeElem);
+                            codeCanvas.appendChild(pre);
+                            contentWrapper.appendChild(codeCanvas);
+                        }
+                    }
+                } else {
+                    const contentDiv = document.createElement('div');
+                    contentDiv.className = 'message-content';
+                    contentDiv.innerHTML = formatMessage(content);
+                    contentWrapper.appendChild(contentDiv);
+                }
+                assistantMessageDiv.appendChild(contentWrapper);
+                chatContainer.scrollTop = chatContainer.scrollHeight;
+            }
+        }
+
+        function formatMessage(content) {
+            // Markdown image
+            content = content.replace(/!\[(.*?)\]\((.*?)\)/g, '<img src="$2" alt="$1" style="max-width:200px; max-height:200px; border-radius:8px; margin:8px 0;" />');
+            // Download link
+            content = content.replace(/\[Download file\]\((.*?)\)/g, '<a href="$1" target="_blank" rel="noopener">Download file</a>');
+            // Bold (**text**)
+            content = content.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+            // Italic (*text*) but not **text**
+            content = content.replace(/\B\*(?!\*)([^*]+)\*(?!\*)/g, '<em>$1</em>');
+            // Inline code
+            content = content.replace(/`(.*?)`/g, '<code>$1</code>');
+            // Newlines
+            return content.replace(/\n/g, '<br>');
+        }
+
+        function showTyping(show) {
+            isTyping = show;
+            typingIndicator.style.display = show ? 'flex' : 'none';
+            sendBtn.disabled = show;
+        }
+
+        async function loadChats() {
+            try {
+                const response = await fetch('/api/chats');
+                const data = await response.json();
+                
+                if (data.success) {
+                    renderChatList(data.chats);
+                }
+            } catch (error) {
+                console.error('Error loading chats:', error);
+            }
+        }
+
+        function renderChatList(chats) {
+            chatList.innerHTML = '';
+            
+            chats.forEach(chat => {
+                const chatItem = document.createElement('div');
+                chatItem.className = 'chat-item';
+                chatItem.dataset.chatId = chat.id;
+                
+                chatItem.innerHTML = `
+                    <div class="chat-item-avatar">💬</div>
+                    <div>
+                        <div class="chat-title">${chat.title}</div>
+                        <div class="chat-excerpt">${chat.messages.length} messages</div>
+                    </div>
+                    <div class="chat-item-meta">
+                        <div class="chat-timestamp">${formatDate(chat.updated_at)}</div>
+                        <div class="delete-chat" onclick="deleteChat('${chat.id}')">🗑️</div>
+                    </div>
+                `;
+                
+                chatItem.addEventListener('click', () => loadChat(chat.id));
+                chatList.appendChild(chatItem);
+            });
+        }
+
+        async function loadChat(chatId) {
+            try {
+                const response = await fetch(`/api/chats/${chatId}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    currentChatId = chatId;
+                    renderChat(data.chat);
+                    
+                    // Update active chat in sidebar
+                    document.querySelectorAll('.chat-item').forEach(item => {
+                        item.classList.remove('active');
+                    });
+                    document.querySelector(`[data-chat-id="${chatId}"]`).classList.add('active');
+                }
+            } catch (error) {
+                console.error('Error loading chat:', error);
+            }
+        }
+
+        function renderChat(chat) {
+            chatContainer.innerHTML = '';
+            
+            chat.messages.forEach(message => {
+                addMessageToUI(message.role, message.content);
+            });
+        }
+
+        function startNewChat() {
+            currentChatId = null;
+            chatContainer.innerHTML = '';
+            
+            // Remove active state from all chats
+            document.querySelectorAll('.chat-item').forEach(item => {
+                item.classList.remove('active');
+            });
+        }
+
+        async function deleteChat(chatId) {
+            if (!confirm('Are you sure you want to delete this chat?')) return;
+            
+            try {
+                const response = await fetch(`/api/chats/${chatId}`, {
+                    method: 'DELETE'
+                });
+                
+                if (response.ok) {
+                    if (currentChatId === chatId) {
+                        startNewChat();
+                    }
+                    loadChats();
+                }
+            } catch (error) {
+                console.error('Error deleting chat:', error);
+            }
+        }
+
+        function filterChats(query) {
+            const chatItems = document.querySelectorAll('.chat-item');
+            chatItems.forEach(item => {
+                const title = item.querySelector('.chat-title').textContent.toLowerCase();
+                const matches = title.includes(query.toLowerCase());
+                item.style.display = matches ? 'grid' : 'none';
+            });
+        }
+
+        async function checkModelStatus() {
+            try {
+                const response = await fetch('/api/health');
+                const data = await response.json();
+                
+                if (data.success && data.ollama_connected) {
+                    modelStatus.classList.remove('offline');
+                } else {
+                    modelStatus.classList.add('offline');
+                }
+            } catch (error) {
+                modelStatus.classList.add('offline');
+            }
+        }
+
+        async function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            fileModal.style.display = 'none';
+            
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const response = await fetch('/api/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+                
+                if (data.success) {
+                    const fileExtension = file.name.split('.').pop().toLowerCase();
+                    const imageExtensions = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'];
+                    if (imageExtensions.includes(fileExtension)) {
+                        // For images, show a preview using markdown
+                        messageInput.value = `I've uploaded an image: ${file.name}\n\n![${file.name}](${data.url})`;
+                    } else if (data.url) {
+                        // For other files, provide a download link
+                        messageInput.value = `I've uploaded a file: ${file.name}\n\n[Download file](${data.url})\n\nFile content:\n${data.content}`;
+                    } else {
+                        // Fallback for text files
+                        messageInput.value = `I've uploaded a file: ${file.name}\n\nFile content:\n${data.content}`;
+                    }
+                    messageInput.focus();
+                } else {
+                    alert('Error uploading file: ' + data.error);
+                }
+            } catch (error) {
+                console.error('Error uploading file:', error);
+                alert('Error uploading file');
+            }
+        }
+
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            const now = new Date();
+            const diff = now - date;
+            
+            if (diff < 60000) return 'Just now';
+            if (diff < 3600000) return Math.floor(diff / 60000) + 'm ago';
+            if (diff < 86400000) return Math.floor(diff / 3600000) + 'h ago';
+            return date.toLocaleDateString();
+        }
+    </script>
+</body>
+</html> 

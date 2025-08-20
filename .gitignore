@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+.venv/
+venv/
+
+# Flask instance and uploads
+instance/
+uploads/
+
+# Databases
+*.db
+*.sqlite
+local_llm_chat.db
+
+# Env files (do not commit secrets)
+.env
+config.env
+instance/config.env
+
+# OS/Editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

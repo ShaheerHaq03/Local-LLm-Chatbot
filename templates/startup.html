@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Welcome - Local LLM Chat</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='startup.css') }}">
+</head>
+<body>
+    <div class="container">
+        <div class="left-panel">
+            <div class="animation-container">
+                <!-- Placeholder for animation -->
+                <img src="{{ url_for('static', filename='llm.avif') }}" alt="AI Animation" class="llm-logo">
+                <h1>Local LLM Chat</h1>
+                <p>Your private, locally-run AI chat.</p>
+            </div>
+        </div>
+        <div class="right-panel">
+            <div class="auth-options">
+                <h2>Get Started</h2>
+                <p>Join the conversation.</p>
+                <a href="/login" class="btn">Login</a>
+                <a href="/signup" class="btn btn-secondary">Sign Up</a>
+            </div>
+        </div>
+    </div>
+</body>
+</html> 
